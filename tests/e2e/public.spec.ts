@@ -6,8 +6,8 @@ test('patient completes real RPC booking with normalized phone and unavailable s
   await page.route('**/rest/v1/rpc/get_public_available_slots',r=>r.fulfill({json:[{slot_time:'10:00:00',is_available:false},{slot_time:'10:30:00',is_available:true}]}));
   await page.route('**/rest/v1/rpc/book_public_appointment',async r=>{submitted=r.request().postDataJSON();await r.fulfill({json:{appointment_id:'test-reference',full_name:submitted!.p_full_name,phone:submitted!.p_phone,service_name:'كشف واستشارة',price:250,appointment_date:submitted!.p_appointment_date,appointment_time:submitted!.p_appointment_time}});});
   await page.goto('/');
-  await expect(page.getByRole('heading',{name:'ابتسامتك الحلوة، تبدأ من بسمة.'})).toBeVisible();
-  await page.screenshot({path:'artifacts/patient-website-desktop.png',fullPage:true,animations:'disabled'});
+  await expect(page.getByRole('heading',{name:'ابتسامتك تستحق العناية الأحدث.'})).toBeVisible();
+  await page.screenshot({path:'artifacts/patient-website-desktop.png',animations:'disabled'});
   await page.getByRole('button',{name:'احجز كشف واستشارة'}).click();
   await page.locator('.booking-services button').click();
   await page.getByRole('button',{name:'اختيار الموعد'}).click();
@@ -52,4 +52,26 @@ test('missing public RPC switches to clearly labeled portfolio demonstration',as
   await expect(page.getByText('أنت في تجربة الحجز التوضيحية')).toBeVisible();
   await expect(page.locator('.public-services-grid')).toContainText('كشف واستشارة');
   await expect(page.locator('.service-disclaimer')).toContainText('الأسعار الحالية توضيحية');
+});
+
+test('luxury hero centers the interactive tooth and respects reduced motion',async({page})=>{
+  await page.route('**/rest/v1/rpc/get_public_services',r=>r.fulfill({json:Array.from({length:5},(_,i)=>({...services[0],id:`service-${i}`,name:['كشف واستشارة','تنظيف وتلميع','حشو تجميلي','تبييض الأسنان','علاج الجذور'][i]}))}));
+  await page.goto('/');
+  const stage=page.locator('.tooth-stage');
+  const box=(await stage.boundingBox())!;
+  const viewport=page.viewportSize()!;
+  expect(Math.abs(box.x+box.width/2-viewport.width/2)).toBeLessThan(2);
+  await page.mouse.move(box.x+box.width*.8,box.y+box.height*.4);
+  await expect.poll(()=>stage.evaluate(el=>el.style.getPropertyValue('--tooth-ry'))).not.toBe('');
+  expect(await stage.evaluate(el=>el.style.getPropertyValue('--tooth-ry'))).not.toBe('0deg');
+  await page.mouse.move(0,0);
+  await expect.poll(()=>stage.evaluate(el=>el.style.getPropertyValue('--tooth-ry'))).toBe('0deg');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(page.locator('.tooth-model')).toHaveCSS('transform','none');
+  await page.mouse.move(box.x+box.width*.75,box.y+box.height*.4);
+  await expect(stage).toHaveCSS('--tooth-ry','0deg');
+  await expect(page.locator('.journey-card')).toHaveCount(3);
+  await expect(page.locator('.public-service')).toHaveCount(5);
+  await page.screenshot({path:'artifacts/luxury-hero-desktop.png',animations:'disabled'});
+  await page.locator('.public-services-grid').screenshot({path:'artifacts/luxury-bento.png',animations:'disabled'});
 });

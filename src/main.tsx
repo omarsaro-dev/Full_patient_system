@@ -4,6 +4,7 @@ import { lazy, Suspense } from 'react';
 import PublicApp from './PublicApp';
 import './styles.css';
 import './public.css';
+import './luxury.css';
 
 const AdminApp = lazy(() => import('./App'));
 
