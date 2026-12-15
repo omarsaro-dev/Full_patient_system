@@ -122,6 +122,23 @@ test('mobile layout keeps content visible and uses a dismissible navigation draw
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('patient file shows booking service even before the first clinical visit', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'استكشاف النسخة التجريبية' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'سجل الزيارات', exact: true }).click();
+  await page.getByLabel('اختر المريض لعرض سجل الزيارات').selectOption('p3');
+  const bookings = page.getByRole('region', { name: 'حجوزات المريض' });
+  await expect(bookings).toContainText('حشو تجميلي');
+  await expect(bookings).toContainText('12:30');
+  await expect(page.getByRole('heading', { name: 'لا توجد زيارات مسجلة' })).toBeVisible();
+  await expect(bookings).not.toContainText('تنظيف وتلميع الأسنان');
+  await page.getByLabel('اختر المريض لعرض سجل الزيارات').selectOption('p1');
+  await expect(bookings).toContainText('كشف واستشارة');
+  await expect(bookings).not.toContainText('حشو تجميلي');
+  await bookings.getByRole('button', { name: 'حجز موعد', exact: true }).click();
+  await expect(page.getByRole('dialog').locator('select[name="patient_id"]')).toHaveValue('p1');
+});
+
 test('authentication verifies approved staff membership before any clinical data is loaded', async ({ page }) => {
   let approved = false;
   let clinicalReads = 0;
