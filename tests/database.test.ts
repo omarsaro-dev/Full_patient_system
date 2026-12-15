@@ -28,6 +28,7 @@ beforeAll(async () => {
   const migration = readFileSync(new URL('../supabase/001_clinic_security.sql', import.meta.url), 'utf8');
   await db.exec(migration);
   await db.exec(migration); // Must also be safe to run a second time.
+  await db.exec(readFileSync(new URL('../supabase/002_public_booking.sql', import.meta.url), 'utf8'));
   await db.exec(`insert into public.clinic_admins(user_id) values ('${admin}'); insert into public.patients(id,full_name,phone) values ('${patient}','Test patient','+201012345678');`);
 }, 30000);
 afterAll(async () => { await db?.close(); });
@@ -41,6 +42,27 @@ async function asUser(userId: string, sql: string) {
 }
 
 describe('database security and concurrent-write invariants', () => {
+  it('public booking exposes only services and availability, and commits patient plus appointment atomically', async () => {
+    await db.exec('begin');
+    try {
+      const serviceId = '00000000-0000-4000-8000-000000000099';
+      await db.exec(`insert into public.services(id,name,price) values('${serviceId}','Public exam',250)`);
+      const dateResult = await db.query<{ day:string }>(`select to_char(d,'YYYY-MM-DD') as day from generate_series((now() at time zone 'Africa/Cairo')::date+1,(now() at time zone 'Africa/Cairo')::date+7,'1 day') d where extract(dow from d)<>5 limit 1`);
+      const day=dateResult.rows[0].day;
+      await db.exec('set local role anon');
+      const publicServices = await db.query('select * from public.get_public_services()');
+      expect(publicServices.rows[0]).toEqual({id:serviceId,name:'Public exam',price:'250'});
+      const booked = await db.query<{ result: {appointment_id:string;phone:string} }>(`select public.book_public_appointment('Public patient','+٢٠١٠٩٩٩٩٩٩٩٩','${serviceId}','${day}','10:00') as result`);
+      expect(booked.rows[0].result.phone).toBe('+201099999999');
+      const slots = await db.query<{slot_time:string;is_available:boolean}>(`select * from public.get_public_available_slots('${day}')`);
+      expect(slots.rows.find(s=>s.slot_time==='10:00:00')?.is_available).toBe(false);
+      await db.exec('savepoint duplicate_public');
+      await expect(db.query(`select public.book_public_appointment('Another patient','+201088888888','${serviceId}','${day}','10:00')`)).rejects.toMatchObject({code:'23505'});
+      await db.exec('rollback to savepoint duplicate_public; reset role');
+      const patients=await db.query("select id from public.patients where phone='+201088888888'");
+      expect(patients.rows).toHaveLength(0);
+    } finally {await db.exec('rollback');}
+  });
   it('denies anonymous table reads', async () => {
     await db.exec('begin; set local role anon');
     try { await expect(db.query('select * from public.patients')).rejects.toMatchObject({ code: '42501' }); }

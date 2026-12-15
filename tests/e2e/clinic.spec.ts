@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('Arabic dashboard, patients, appointments, services and visits work together', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/');
+  await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'أهلًا بعودتك' })).toBeVisible();
   await page.getByRole('button', { name: 'استكشاف النسخة التجريبية' }).click();
   await expect(page.getByRole('heading', { name: 'نظرة على عيادتك.' })).toBeVisible();
@@ -104,7 +104,7 @@ test('Arabic dashboard, patients, appointments, services and visits work togethe
 
 test('mobile layout keeps content visible and uses a dismissible navigation drawer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#patients');
+  await page.goto('/admin#patients');
   await expect(page.getByRole('heading', { name: 'أهلًا بعودتك' })).toBeVisible();
   await page.getByRole('button', { name: 'استكشاف النسخة التجريبية' }).click();
   await expect(page.getByRole('heading', { name: 'نظرة على عيادتك.' })).toBeVisible();
@@ -123,7 +123,7 @@ test('mobile layout keeps content visible and uses a dismissible navigation draw
 });
 
 test('patient file shows booking service even before the first clinical visit', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/admin');
   await page.getByRole('button', { name: 'استكشاف النسخة التجريبية' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'سجل الزيارات', exact: true }).click();
   await page.getByLabel('اختر المريض لعرض سجل الزيارات').selectOption('p3');
@@ -150,7 +150,7 @@ test('authentication verifies approved staff membership before any clinical data
     if (route.request().url().includes('/rpc/is_clinic_admin')) await route.fulfill({ json: approved });
     else { clinicalReads++; await route.fulfill({ json: [] }); }
   });
-  await page.goto('/#patients');
+  await page.goto('/admin#patients');
   await expect(page.getByRole('heading', { name: 'أهلًا بعودتك' })).toBeVisible();
   await page.getByLabel('البريد الإلكتروني').fill('doctor@example.com');
   await page.getByLabel('كلمة المرور', { exact: true }).fill('test-password');
