@@ -51,7 +51,7 @@ test('mobile demo is clearly labeled and never submits a booking RPC',async({pag
   await page.route('**/rest/v1/rpc/book_public_appointment',r=>{writes++;return r.abort();});
   await page.goto('/');
   await page.screenshot({path:'artifacts/patient-home-mobile.png',fullPage:true,animations:'disabled'});
-  await page.getByRole('button',{name:'جرّب الحجز',exact:true}).click();
+  await page.getByRole('button',{name:'تجربة بدون حجز',exact:true}).click();
   await page.locator('.booking-services button').first().click();
   await page.getByRole('button',{name:'اختيار الموعد'}).click();
   const date=new Date(); date.setDate(date.getDate()+3); if(date.getDay()===5)date.setDate(date.getDate()+1);
@@ -67,9 +67,12 @@ test('mobile demo is clearly labeled and never submits a booking RPC',async({pag
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:'artifacts/patient-website-mobile.png',fullPage:true,animations:'disabled'});
 });
-test('missing public RPC switches to clearly labeled portfolio demonstration',async({page})=>{
+test('missing public RPC cannot silently switch a real booking to a demonstration',async({page})=>{
   await page.route('**/rest/v1/rpc/get_public_services',r=>r.fulfill({status:404,json:{code:'PGRST202',message:'Not installed'}}));
   await page.goto('/');
+  await expect(page.getByText('أنت في تجربة الحجز التوضيحية')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('PGRST202');
+  await page.getByRole('button',{name:'تجربة بدون حفظ',exact:true}).click();
   await expect(page.getByText('أنت في تجربة الحجز التوضيحية')).toBeVisible();
   await expect(page.locator('.public-services-grid')).toContainText('كشف واستشارة');
   await expect(page.locator('.service-disclaimer')).toContainText('الأسعار الحالية توضيحية');

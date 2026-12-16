@@ -1,5 +1,25 @@
 import { expect, test } from '@playwright/test';
 
+test('future bookings remain visible across dashboard and all-date appointments view', async ({page})=>{
+  await page.goto('/admin');
+  await page.getByRole('button',{name:'استكشاف النسخة التجريبية'}).click();
+  await page.getByRole('button',{name:'حجز موعد جديد',exact:true}).click();
+  await page.getByRole('dialog').locator('select[name="patient_id"]').selectOption('p1');
+  await page.getByRole('dialog').locator('select[name="service_id"]').selectOption('s2');
+  const day=new Date(); day.setDate(day.getDate()+3);
+  await page.getByRole('dialog').locator('input[name="appointment_date"]').fill(day.toISOString().slice(0,10));
+  await page.getByRole('dialog').locator('input[name="appointment_time"]').fill('18:00');
+  await page.getByRole('button',{name:'حفظ البيانات'}).click();
+  await expect(page.getByRole('region',{name:'الحجوزات القادمة'})).toContainText('أحمد محمد علي');
+  await page.getByRole('navigation').getByRole('link',{name:'المواعيد'}).click();
+  const futureRow=page.getByRole('row').filter({hasText:'06:00 م'});
+  await expect(futureRow).toHaveCount(1);
+  await page.getByRole('button',{name:'اليوم',exact:true}).click();
+  await expect(futureRow).toHaveCount(0);
+  await page.getByRole('button',{name:'كل التواريخ',exact:true}).click();
+  await expect(futureRow).toHaveCount(1);
+});
+
 test('Arabic dashboard, patients, appointments, services and visits work together', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
