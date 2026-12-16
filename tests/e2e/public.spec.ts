@@ -1,5 +1,26 @@
 import { expect,test } from '@playwright/test';
 const services=[{id:'00000000-0000-4000-8000-000000000099',name:'كشف واستشارة',price:250}];
+test('failed booking preserves entered data and shows a safe support code without retrying',async({page})=>{
+  let requests=0;
+  await page.route('**/rest/v1/rpc/get_public_services',r=>r.fulfill({json:services}));
+  await page.route('**/rest/v1/rpc/get_public_available_slots',r=>r.fulfill({json:[{slot_time:'10:30:00',is_available:true}]}));
+  await page.route('**/rest/v1/rpc/book_public_appointment',r=>{requests++;return r.fulfill({status:400,json:{code:'23502',message:'private row data',details:'private patient details'}});});
+  await page.goto('/');
+  await page.locator('.booking-services button').click();
+  await page.getByRole('button',{name:'اختيار الموعد'}).click();
+  await page.locator('.booking-slots button').click();
+  await page.getByRole('button',{name:'إدخال البيانات'}).click();
+  await page.locator('input[name="full_name"]').fill('مريض الاختبار');
+  await page.locator('input[name="phone"]').fill('+201012345678');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button',{name:'تأكيد الحجز',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('23502');
+  await expect(page.getByRole('alert')).not.toContainText('الإنترنت');
+  await expect(page.getByRole('alert')).not.toContainText('private');
+  await expect(page.locator('input[name="full_name"]')).toHaveValue('مريض الاختبار');
+  await expect(page.locator('.booking-success')).toHaveCount(0);
+  expect(requests).toBe(1);
+});
 test('patient completes real RPC booking with normalized phone and unavailable slots disabled',async({page})=>{
   let submitted:Record<string,string>|null=null;
   await page.route('**/rest/v1/rpc/get_public_services',r=>r.fulfill({json:services}));

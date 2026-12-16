@@ -33,11 +33,4 @@ export async function submitPublicBooking(input: {name:string;phone:string;servi
   if(!data?.appointment_id) throw new Error('لم يصل تأكيد الحجز. يرجى التواصل مع العيادة قبل المحاولة مجددًا.');
   return data;
 }
-export function bookingError(error: unknown) {
-  const e = error as {code?:string;message?:string};
-  if(e.code === '23505' || e.message?.includes('SLOT_UNAVAILABLE')) return 'تم حجز هذا التوقيت للتو. اختر وقتًا آخر من المواعيد المتاحة.';
-  if(e.code === 'PGRST202' || e.code === '42501') return 'خدمة الحجز غير مفعّلة حاليًا. يمكنك استخدام تجربة الحجز التوضيحية.';
-  if(e.message?.includes('SERVICE_NOT_FOUND')) return 'هذه الخدمة لم تعد متاحة. حدّث قائمة الخدمات واختر خدمة أخرى.';
-  if(e.message?.includes('INVALID_PHONE')) return 'أدخل رقم الهاتف بصيغته الدولية، مثل +201012345678.';
-  return e.message && !e.code ? e.message : 'تعذر إتمام الطلب. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
-}
+export { bookingError } from './bookingErrors';

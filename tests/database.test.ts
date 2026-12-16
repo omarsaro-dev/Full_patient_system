@@ -29,6 +29,10 @@ beforeAll(async () => {
   await db.exec(migration);
   await db.exec(migration); // Must also be safe to run a second time.
   await db.exec(readFileSync(new URL('../supabase/002_public_booking.sql', import.meta.url), 'utf8'));
+  await db.exec(`create function public.book_public_appointment(p_full_name text,p_phone text,p_appointment_date date,p_appointment_time time,p_service_id uuid,p_notes text default '') returns jsonb language sql as $$ select '{}'::jsonb $$`);
+  const ambiguityFix=readFileSync(new URL('../supabase/003_fix_booking_rpc_ambiguity.sql',import.meta.url),'utf8');
+  await db.exec(ambiguityFix);
+  await db.exec(ambiguityFix);
   await db.exec(`insert into public.clinic_admins(user_id) values ('${admin}'); insert into public.patients(id,full_name,phone) values ('${patient}','Test patient','+201012345678');`);
 }, 30000);
 afterAll(async () => { await db?.close(); });
@@ -42,6 +46,10 @@ async function asUser(userId: string, sql: string) {
 }
 
 describe('database security and concurrent-write invariants', () => {
+  it('preserves the older booking function while removing its public RPC name collision',async()=>{
+    const result=await db.query<{current:boolean;legacy:boolean;ambiguous:boolean}>(`select to_regprocedure('public.book_public_appointment(text,text,uuid,date,time)') is not null as current,to_regprocedure('public.book_public_appointment_legacy_with_notes(text,text,date,time,uuid,text)') is not null as legacy,to_regprocedure('public.book_public_appointment(text,text,date,time,uuid,text)') is not null as ambiguous`);
+    expect(result.rows[0]).toEqual({current:true,legacy:true,ambiguous:false});
+  });
   it('public booking exposes only services and availability, and commits patient plus appointment atomically', async () => {
     await db.exec('begin');
     try {

@@ -10,6 +10,8 @@
 
 لتفعيل الحجز المتصل شغّل `supabase/002_public_booking.sql` بعد ملف الحماية الأول. يضيف الدوال العامة الآتية دون إتاحة ملفات المرضى:
 
+إذا ظهر الرمز `PGRST203` عند تأكيد الحجز، شغّل `supabase/003_fix_booking_rpc_ambiguity.sql`. يعيد الملف تسمية النسخة القديمة ذات وسيط الملاحظات إلى `book_public_appointment_legacy_with_notes` ويحافظ عليها، ليتمكن PostgREST من اختيار دالة الحجز الحالية دون التباس. يمكن تشغيل الملف مجددًا بأمان.
+
 - `get_public_services()` يعرض معرف الخدمة واسمها وسعرها فقط.
 - `get_public_available_slots(p_date date)` يعرض الوقت وحالة توفره دون معلومات المرضى.
 - `book_public_appointment(p_full_name text, p_phone text, p_service_id uuid, p_appointment_date date, p_appointment_time time)` يحفظ المريض والموعد في معاملة واحدة ويعيد بطاقة التأكيد. لا يغيّر الاسم أو الملف الطبي لمريض موجود، ويمنع فهرس المواعيد الفريد الحجز المتزامن.
