@@ -1,113 +1,142 @@
-# بسمة — إدارة عيادة الأسنان
+# Basma (بسمة): Dental Clinic Booking & Management
 
-## تحديث تيليجرام وفصل الواجهات
+An Arabic (RTL) patient booking website, a staff dashboard and a Telegram AI booking assistant on one Supabase database.
 
-تم دمج ملفات `basma-update.zip` مع الحفاظ على الإعدادات المحلية. `VITE_APP_MODE=admin` يعرض لوحة الطبيب وحدها، و`public` يعرض موقع المرضى وحده، وتركه فارغًا يحافظ على الموقع الرئيسي ولوحة `/admin`. تجربة لوحة الطبيب لا تظهر إلا عند `VITE_ENABLE_DEMO=true`؛ اختبارات المتصفح تفعّلها محليًا.
+![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite_6-646CFF?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?logo=supabase&logoColor=white)
+![n8n](https://img.shields.io/badge/n8n-EA4B71?logo=n8n&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google_Gemini-8E75B2?logo=googlegemini&logoColor=white)
 
-`VITE_TELEGRAM_BOT_USERNAME` يضيف رابط تفعيل التذكير بعد الحجز الحقيقي فقط. يدعم الرابط اسم البوت مع أو بدون `@`، ولا يُظهر رابطًا لحجز وهمي. لتشغيل البوت والتذكيرات راجع [دليل n8n](n8n/SETUP-ar.md) وشغّل `supabase/004_telegram_bot.sql` بعد ملفات SQL السابقة. يتضمن التحديث ملف workflow غير مفعّل؛ دمج الملفات لا يُنشئ بوتًا ولا يرسل رسائل ولا يغيّر صلاحيات حسابات الأطباء تلقائيًا.
+**Live demo:** https://fullpatientsystem.vercel.app/
 
-## موقع المرضى والبورتفليو
+> Portfolio project. Clinic details and reviews are sample content, and so are the services shown in demo mode.
+> A booking made in the live (non-demo) flow is saved to the project database, so please do not enter real personal data.
 
-الصفحة الرئيسية `/` أصبحت موقع المرضى المبني بـ React وTypeScript وTailwind CSS. لوحة الإدارة الحالية متاحة في `/admin` مع نفس تسجيل الدخول والصلاحيات.
+## Features
 
-الهوية الحالية بيضاء وسماوية بالألوان `#0EA5E9` و`#0F172A`، مع عناصر زجاجية وشبكة Bento للخدمات. مجسم السِنّة SVG ذو تدرجات ولمعان وظلال، يستجيب لحركة المؤشر عبر requestAnimationFrame دون إعادة تصيير React لكل حركة. تُوقف الحركة عند تفعيل إعداد تقليل الحركة، ولا يتطلب المجسم مكتبة 3D أو تحميل نموذج خارجي. توجد رحلة مريض من ثلاث خطوات، وتظل التقييمات والتجهيزات وآراء العملاء أمثلة واضحة للبورتفليو.
+**Patients (website)**
+- Services and prices loaded from the database
+- Three-step booking: service, time slot, details
+- Arabic digits are normalized and phone numbers validated (E.164)
+- Clearly labeled demo mode that never saves a booking
+- Optional Telegram reminder link after a real booking
 
-الموقع يحتوي على الخدمات والأسعار، مقدمة ومواعيد عمل، أسباب اختيار العيادة، آراء توضيحية، أسئلة شائعة وتذييل، وحجز بثلاث خطوات: الخدمة ثم الوقت ثم بيانات المريض. المعلومات التعريفية ومواعيد العمل والآراء أمثلة للبورتفليو، ويظهر ذلك داخل الصفحة.
+**Clinic staff (dashboard)**
+- Email and password sign-in, limited to accounts listed in `clinic_admins`
+- Daily overview and upcoming appointments
+- Add, edit and delete patients, appointments, services and visit records
+- Search and filters, patient medical history and allergies
+- Refreshes on focus and every 30 seconds while visible
 
-لتفعيل الحجز المتصل شغّل `supabase/002_public_booking.sql` بعد ملف الحماية الأول. يضيف الدوال العامة الآتية دون إتاحة ملفات المرضى:
+**Telegram bot (n8n)**
+- Gemini AI Agent that replies in Egyptian Arabic
+- Tools: list services, check available slots, book an appointment
+- Asks for explicit confirmation before booking
+- Conversation memory in Postgres (last 12 interactions)
+- Up to 3 upcoming bookings per Telegram chat
+- Daily 6 PM (Africa/Cairo) reminder for tomorrow's appointments
+- Admin alerts for agent, booking-link, reminder and unhandled workflow errors
 
-إذا ظهر الرمز `PGRST203` عند تأكيد الحجز، شغّل `supabase/003_fix_booking_rpc_ambiguity.sql`. يعيد الملف تسمية النسخة القديمة ذات وسيط الملاحظات إلى `book_public_appointment_legacy_with_notes` ويحافظ عليها، ليتمكن PostgREST من اختيار دالة الحجز الحالية دون التباس. يمكن تشغيل الملف مجددًا بأمان.
+## Architecture
 
-- `get_public_services()` يعرض معرف الخدمة واسمها وسعرها فقط.
-- `get_public_available_slots(p_date date)` يعرض الوقت وحالة توفره دون معلومات المرضى.
-- `book_public_appointment(p_full_name text, p_phone text, p_service_id uuid, p_appointment_date date, p_appointment_time time)` يحفظ المريض والموعد في معاملة واحدة ويعيد بطاقة التأكيد. لا يغيّر الاسم أو الملف الطبي لمريض موجود، ويمنع فهرس المواعيد الفريد الحجز المتزامن.
+```mermaid
+flowchart LR
+  P[Patient website] -->|public RPCs| DB[(Supabase Postgres)]
+  S[Staff dashboard] -->|Auth + RLS| DB
+  T[Telegram] <--> N[n8n workflow]
+  N <--> G[Gemini AI Agent]
+  N -->|service_role RPCs| DB
+  N <-->|chat memory| DB
+  C[Daily 6 PM trigger] --> N
+```
 
-جدول `clinic_public_settings` يحدد أيام العمل والافتتاح والإغلاق ومدة الموعد. افتراضيًا، للعرض: كل الأيام عدا الجمعة من ١٠ صباحًا إلى ٨ مساءً، بمدة ٣٠ دقيقة، والحجز خلال ٦٠ يومًا بتوقيت القاهرة. حساب الطبيب المعتمد يستطيع تعديل الإعدادات عبر قاعدة البيانات. يجب تحديث النصوص التعريفية في `src/PublicApp.tsx` أيضًا عند تغيير جدول العمل الحقيقي.
+## Security
+- **Row Level Security** on the clinical tables, with a restrictive policy that requires staff membership
+- **`clinic_admins`**: creating an Auth user alone grants no access to clinic data
+- **Limited public RPCs**: anonymous visitors can list services, check slot availability and book; they cannot read the tables
+- **Bot RPCs** are executable by `service_role` only, and that key lives in n8n only
+- **Unique indexes** on normalized phone numbers and active appointment slots prevent duplicates and double booking
 
-عند غياب الدوال أو عدم وجود خدمات، يعرض الموقع الخطأ أو الحالة الفارغة ولا يتحول تلقائيًا لحجز وهمي. زر «تجربة بدون حجز» يفعّل وضع العرض يدويًا. هذا الوضع لا يرسل أي طلب لحفظ الحجز، وبطاقة تأكيده توضّح صراحةً أنه لا ينشئ موعدًا ولا يظهر في لوحة الطبيب. زر العودة للحجز المتصل يعيد تحميل الخدمات من Supabase؛ أما الحجز المتصل فيستدعي RPC فعلًا ولا يعرض النجاح قبل وصول معرف الموعد من الخادم.
+## Tech stack
+React 19, TypeScript, Vite 6, Tailwind CSS 4, Supabase (Auth, Postgres, RLS), n8n, Google Gemini, Telegram Bot API, Vitest, PGlite, Playwright, Vercel.
 
-صفحة المواعيد في لوحة الطبيب تعرض كل التواريخ افتراضيًا، مع مرشّحي «اليوم» و«كل التواريخ». لوحة التحكم تعرض قسمًا للحجوزات المؤكدة للأيام القادمة عند وجودها. تتحدث بيانات الإدارة عند العودة للنافذة وكل ٣٠ ثانية أثناء ظهورها، دون إتاحة البيانات للحسابات غير المعتمدة.
+## Project structure
+```text
+src/          React app: PublicApp.tsx (patients), App.tsx (staff), components/, lib/
+supabase/     SQL files: 001 to 004, plus add_doctor.sql
+n8n/          Workflow export and Arabic setup guide
+tests/        Database tests and Playwright specs
+scripts/      Read-only connection check
+docs/         Arabic project notes
+```
 
-اختبارات المتصفح للحجز تستخدم استجابات RPC معزولة لتجنب إنشاء حجوزات وهمية على المشروع الحي. ملف SQL الجديد يُختبر على PostgreSQL معزول عبر PGlite.
+## Getting started
 
-تطبيق React + TypeScript + Vite بالعربية واتجاه RTL، متصل بـ Supabase Auth وجداول المشروع الحالية. القائمة الجانبية ثابتة على اليمين ومساحة المحتوى منفصلة؛ تتحول إلى قائمة قابلة للفتح على الهاتف.
+Tested with Node.js 22.
 
-## التشغيل
-
-```powershell
-npm install
+```bash
+git clone https://github.com/omarsaro-dev/Full_patient_system.git
+cd Full_patient_system
+npm ci
+cp .env.example .env.local   # then fill in your values
 npm run dev
 ```
 
-ملف `.env.local` المحلي يحتوي على رابط المشروع والمفتاح العام المقدمين في المحادثة، وهو مستبعد من Git. عند نقل التطبيق انسخ `.env.example` إلى `.env.local` وأدخل:
+### Database
+> The SQL files expect the `patients`, `appointments`, `services` and `visits` tables to **already exist**. The repo does not include a script that creates them.
 
-```dotenv
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-publishable-or-anon-key
-```
-
-أعد تشغيل Vite بعد تعديل المتغيرات. التطبيق يستخدم Vite؛ لا يحتاج متغيرات NEXT_PUBLIC. لا تضع مفتاح service_role في الواجهة.
-
-## تفعيل حماية قاعدة البيانات ومنع التعارض
-
-1. افتح Supabase > SQL Editor وشغّل [ملف إعداد الحماية](supabase/001_clinic_security.sql).
-2. أنشئ حساب الطبيب من Authentication > Users > Add user، مع تأكيد البريد، أو استخدم حسابًا موجودًا.
-3. أضف UUID الحساب إلى قائمة فريق العيادة بواسطة SQL:
-
-```sql
-insert into public.clinic_admins (user_id)
-values ('UUID-OF-YOUR-AUTH-USER') on conflict do nothing;
-```
-
-4. سجّل الدخول بالبريد وكلمة المرور. لا يوجد تسجيل عام في التطبيق، ولا تمنح إضافة حساب Auth وحدها صلاحية قراءة ملفات العيادة. تتطلب السياسات وجود الحساب في `clinic_admins`.
-
-هذا الملف يعدّل سياسات وقيود الجداول الحالية، ولا يحذف البيانات. كل التغييرات داخل معاملة واحدة؛ إذا وُجد تعارض قديم في المواعيد أو أرقام الهاتف، تفشل المعاملة بدل حذف أو دمج أي سجلات. راجع السجلات المتعارضة وأعد التشغيل. قيود التحقق المضافة بصيغة `NOT VALID` تسري على الكتابات الجديدة وتسمح بالإبقاء على السجلات القديمة.
-
-تشمل الحماية RLS، ومنع الوصول المجهول، وتقييد القراءة والكتابة بحسابات الفريق المعتمدة حتى لو وجدت سياسات قديمة أوسع، وفهرسًا فريدًا لرقم الهاتف بعد توحيد تنسيقه، وفهرسًا فريدًا للتاريخ والوقت للمواعيد غير الملغاة. هذه القيود ضرورية لضمان عدم التكرار عند الاستخدام من عدة أجهزة. فحص الواجهة وحده لا يضمن ذلك.
-
-المفتاح العام يصلح للواجهة، لكنه لا يملك صلاحية تنفيذ SQL أو إنشاء حسابات إدارية. لم يُطبّق ملف SQL على المشروع تلقائيًا.
-
-## الشاشات
-
-- تسجيل الدخول عبر Supabase Auth، مع الاحتفاظ الآمن بالجلسة وفق آلية Supabase وتجديدها.
-- لوحة التحكم: إجمالي المرضى، مواعيد اليوم، الخدمات، المواعيد المكتملة، الوصول السريع وأحدث المرضى.
-- المرضى: إضافة وتعديل وحذف وبحث بالاسم والهاتف والعنوان، مع ملف طبي وتاريخ مرضي وحساسية.
-- المواعيد: اختيار التاريخ والبحث وتصفية الحالة، والإضافة والتعديل والحذف. الحالات: `confirmed`, `completed`, `cancelled`. الموعد الملغي يحرّر التوقيت للحجز.
-- الخدمات: إضافة وتعديل وحذف الاسم والسعر بالجنيه المصري.
-- الزيارات: سجل لكل مريض، مع التشخيص والعلاج والملاحظات وتاريخ الزيارة، وإمكانية الإضافة والتعديل والحذف.
-- وضع تجريبي معزول تمامًا ببيانات وهمية في الذاكرة، لا يقرأ أو يكتب في Supabase، وتُفقد تعديلاته عند إنهاء التجربة أو تحديث الصفحة.
-
-التاريخ الحالي يُحسب وفق `Africa/Cairo`، وأوقات المواعيد وقت محلي للعيادة. يُقبل الهاتف بالصيغة الدولية E.164: مثل `+201012345678` أو `+966501234567`. تتحول الأرقام العربية والفارسية إلى إنجليزية وتُحذف المسافات والشرطات قبل التحقق. عند حذف مريض أو خدمة لهما سجلات مرتبطة، يظهر خطأ واضح دون حذف تلقائي للسجل الطبي.
-
-## مطابقة الجداول
-
-التطبيق يستخدم الأعمدة التي قدمتها دون افتراض أعمدة إضافية داخل الجداول الأربعة:
-
-| الجدول | الأعمدة |
+| Table | Columns used |
 |---|---|
 | services | id, name, price, created_at |
 | patients | id, full_name, phone, birth_date, address, medical_history, allergies, notes, created_at |
 | appointments | id, patient_id, patient_phone, appointment_date, appointment_time, service_id, status, notes, created_at |
 | visits | id, patient_id, visit_date, diagnosis, treatment, notes, created_at |
 
-`patient_phone` في الموعد نسخة من رقم المريض لحظة حفظ الموعد؛ تعرض الواجهة رقم المريض الحالي عند توفره. أُضيفت `clinic_admins` فقط لقائمة الحسابات المخولة. الحقول `id` من نوع UUID ولها قيمة افتراضية `gen_random_uuid()`، و`created_at` له قيمة افتراضية `now()` بعد تطبيق SQL.
+Run in the Supabase SQL Editor, in this order:
 
-## الفحص والبناء
+1. `001_clinic_security.sql`: staff table, RLS, constraints, unique indexes
+2. `002_public_booking.sql`: schedule settings and public booking RPCs
+3. `003_fix_booking_rpc_ambiguity.sql`: renames a legacy RPC overload if present
+4. `004_telegram_bot.sql`: bot and reminder functions, chat memory table
 
-```powershell
-npm test
-npm run test:e2e
-npm run build
-npm run preview
-node --env-file=.env.local scripts/check-connection.mjs
-```
+Then create a staff user in Supabase Auth, set its email in `supabase/add_doctor.sql`, run it, and disable public sign-ups.
 
-الاختبارات تشمل ٢٤ اختبارًا لقواعد التحقق وملف SQL على PostgreSQL معزول عبر PGlite، و٣ اختبارات متصفح تشمل عمليات الإضافة والتعديل والحذف، عرض الهاتف وعدم تداخل القائمة مع المحتوى، والتحقق من عضوية الفريق قبل أي طلب لبيانات العيادة. اختبار تسجيل الدخول في المتصفح يستخدم استجابات Auth وهمية؛ لم تُجرَ كتابات أو اختبارات تسجيل دخول بكلمة مرور حقيقية على المشروع المتصل.
+### Environment variables
+| Variable | Required | Description |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Yes | Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Yes | Public anon or publishable key. Never use `service_role` here |
+| `VITE_APP_MODE` | No | `public`, `admin`, or empty for both (`/` and `/admin`) |
+| `VITE_ENABLE_DEMO` | No | `true` shows the dashboard demo button (fake, in-memory data) |
+| `VITE_TELEGRAM_BOT_USERNAME` | No | Bot username, enables the reminder link |
 
-اختبارات المتصفح تستخدم Microsoft Edge المثبّت على Windows، ويمكن تغيير القناة عبر `PLAYWRIGHT_CHANNEL`. صور المعاينة محفوظة في `artifacts/`. تُحفظ ملفات المتصفح المؤقتة في `.cache/` المستبعد من Git والمراقبة لتفادي امتلاء قرص النظام.
+### Telegram bot
+Import `n8n/basma-clinic.workflow.json`, replace `YOUR_PROJECT_REF` and `ADMIN_CHAT_ID`, attach Telegram, Supabase, Gemini and Postgres credentials, then activate. Full guide (Arabic): [n8n/SETUP-ar.md](n8n/SETUP-ar.md).
 
-فحص الاتصال للقراءة فقط، ويطبع حالات الاتصال وعدد سجلات UUID المتاحة للمجهول بحد أقصى سجل واحد، دون طباعة بيانات المرضى أو المفاتيح. بعد تطبيق الحماية، النتيجة المتوقعة للجداول وللدالة `is_clinic_admin` هي HTTP 401 مع الرمز `42501` للمجهول؛ ويظل Auth متاحًا لتسجيل الدخول.
+## Scripts and testing
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Type check and production build |
+| `npm run preview` | Preview the build |
+| `npm test` | 31 unit and database tests (Vitest + PGlite) |
+| `npm run test:e2e` | 10 Playwright tests (Microsoft Edge by default; override with `PLAYWRIGHT_CHANNEL`) |
+| `node --env-file=.env.local scripts/check-connection.mjs` | Read-only check of anonymous access |
 
-للنشر استضف `dist` على استضافة ثابتة مع HTTPS، واضبط متغيرات Vite قبل البناء. يستخدم التنقل hash ولا يتطلب إعداد إعادة توجيه للمسارات. خط IBM Plex Sans Arabic يأتي من Google Fonts مع بدائل محلية عند عدم توفر الإنترنت.
+## Deployment
+Configured for Vercel (`vercel.json`). Set the environment variables before building. The patient site and dashboard can be deployed as two projects from this repo using `VITE_APP_MODE`.
 
-# Full_patient_system
+## Known limitations
+- No base schema script for the four core tables
+- Website booking has no rate limit or CAPTCHA
+- Reminders reach only bookings made through the bot or linked to Telegram
+- A booking made after 6 PM for the next day gets no reminder
+- Cancelling or rescheduling is not available through the bot
+- A failed bot tool call produces an apology but no dedicated admin alert
+- Public website text about working hours is hard-coded and must match the database settings
+
+## Author
+**Omar Saro**, AI automation and full-stack developer, Egypt. [GitHub](https://github.com/omarsaro-dev)
