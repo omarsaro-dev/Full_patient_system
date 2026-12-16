@@ -42,6 +42,7 @@ export function friendlyError(error: unknown) {
   if (e.code === '23503') return 'هذا السجل مرتبط بمواعيد أو زيارات. احذف السجلات المرتبطة أولًا.';
   if (e.code === '42501') return 'ليست لديك صلاحية الوصول. تأكد من إعداد صلاحيات إدارة العيادة.';
   if (e.code === 'PGRST205' || e.code === '42703') return 'بنية قاعدة البيانات لا تطابق التطبيق. راجع ملف Supabase SQL وتعريف الأعمدة.';
+  if (/Email not confirmed/i.test(e.message || '')) return 'الحساب لسه متأكدش. أكد البريد من Supabase ثم حاول تاني.';
   if (/Invalid login credentials/i.test(e.message || '')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
   if (/fetch|network/i.test(e.message || '')) return 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وإعدادات Supabase.';
   return e.message || 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.';
